@@ -165,6 +165,44 @@ def fields_of(U, V=None, t=None):
                         settings={"units": "mm"})
 
 
+def test_out_of_plane_gradient_and_velocity():
+    """Incompressible flow: the out-of-plane gradient dw/dz = -(du/dx + dv/dy) of each map and of the mean field, and
+    the out-of-plane velocity w = dz/2 dw/dz at the edge of a light sheet of thickness dz (w = 0 in the measurement
+    plane). A uniform strain: u = 0.002 x, v = 0.001 y (m/s, x and y in mm), so dw/dz = -3 1/s everywhere."""
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib.figure import Figure
+    from velocihub.postprocessing import NO_SHEET, SHEET_SENSOR
+
+    n, ny, nx = 4, 6, 8
+    x, y = np.meshgrid(np.arange(nx, dtype=float), np.arange(ny, dtype=float))
+    U, V = np.broadcast_to(0.002 * x, (n, ny, nx)).copy(), np.broadcast_to(0.001 * y, (n, ny, nx)).copy()
+    fields = fields_of(U, V)
+    post = vh.PostProcessing(fields, vh.PostSettings(outlier_k=0))
+    np.testing.assert_allclose(post.out_of_plane_gradient(), -3.0)
+    np.testing.assert_allclose(-post.divergence_of(U, V), -3.0)
+    # Without the light-sheet thickness, or in the sensor space: w isn't estimated, dw/dz is drawn
+    assert post.sheet_missing() == NO_SHEET and not post.map_available("mean_out_of_plane_velocity")
+    assert post.map_available("out_of_plane_gradient") and post.map_available("mean_out_of_plane_gradient")
+    assert not post.exported("out_of_plane_velocity")
+    sensor = vh.PostProcessing(dataclasses.replace(fields, settings={"units": "px"}), vh.PostSettings())
+    assert sensor.sheet_missing() == SHEET_SENSOR
+    # A 2 mm sheet: w = 1 mm x (-3 1/s) = -3 mm/s at its edge
+    camera = dataclasses.asdict(piv.Camera(8.0, sheet_thickness_mm=2.0))
+    post = vh.PostProcessing(dataclasses.replace(fields, settings={"units": "mm", "camera": camera}),
+                             vh.PostSettings(outlier_k=0))
+    assert post.sheet_half_thickness() == pytest.approx(1e-3) and post.sheet_missing() is None
+    assert post.map_available("out_of_plane_velocity") and post.exported("mean_out_of_plane_velocity")
+    for key in ("out_of_plane_gradient", "mean_out_of_plane_gradient", "out_of_plane_velocity",
+                "mean_out_of_plane_velocity"):
+        maps = post.draw(key, Figure())
+        assert len(maps) == 1
+        value = -3.0 if "gradient" in key else -3e-3
+        np.testing.assert_allclose(np.ma.compressed(maps[0].get_array()), value, rtol=1e-6)
+    with pytest.raises(ValueError):
+        piv.Camera(8.0, sheet_thickness_mm=0)
+
+
 def test_outlier_filter():
     """An outlier among 10 maps is removed (it couldn't be at 4 sigma with the vector in its own statistics); with
     rolling statistics, the vectors are compared with the maps of the window."""

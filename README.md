@@ -6,7 +6,7 @@ VelociHub takes a set of PIV images all the way to velocity fields and their fig
 |---|---|
 | **1. Pre-processing** | Masks, contrast enhancement and POD-based background removal of the images (Mendez et al. 2017). |
 | **2. Processing (PIV / PTV)** | Cross-correlation PIV with PaIRS-UniNa, or particle tracking (PTV) with TracTrac; optional regression of the fields with SPICY. |
-| **3. Post-processing** | Statistics, vorticity, turbulence, moments, gradients, displacements, quality (valid vectors, peak ratio, peak locking, convergence), PTV tracks and accelerations, images and POD modes. Figures, comparisons, videos and exports. |
+| **3. Post-processing** | Statistics, vorticity, the out-of-plane gradient and velocity of an incompressible flow, turbulence, moments, gradients, displacements, quality (valid vectors, peak ratio, peak locking, convergence), PTV tracks and accelerations, images and POD modes. Figures, comparisons, videos and exports. |
 | **Batch processing** | Any step on many projects of a workspace, each with its own settings (window Batch, command line or API). |
 | **Jet theory (add-on)** | The potential core of a jet (velocity level or peak skewness), its profiles and centreline, and the presets of the jet measurements (`velocihub/jet`, `PostSettings(jet_theory=True)`). |
 | **Archiving (add-on)** | Projects packed into ZIP/TAR archives, and the post-processing + stitching of several fields of view of an archive. |

@@ -200,7 +200,7 @@ class Project:
         results: the results sets exported (pipelines.py: "PaIRS", "TracTrac", or a list of them; the same export for
         each); space: "physical" or "sensor"; camera: a piv.Camera
         (or a dictionary of its fields: fov_width_mm, fov_height_mm, x_offset_mm, y_offset_mm, x_shift, y_shift,
-        frame_rate_hz; space physical); settings: a
+        frame_rate_hz, sheet_thickness_mm; space physical); settings: a
         PostSettings, or the fields of the recipe as keywords (outlier_k=4, use_u_ref=True, l_ref=50...; see
         docs/postprocessing.md); export_folder: relative to the project (PostProcessing by default).
         The export (window Quantities): figures (keys; None in the call: unchanged, [] none... use "all" for all);

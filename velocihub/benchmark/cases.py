@@ -169,11 +169,13 @@ def common_checks(rms, rms_piv, vort, known=None):
     return checks
 
 
-def post_checks(vort=None, gradient=None, steady=True):
+def post_checks(vort=None, gradient=None, steady=True, out_of_plane=None, out_of_plane_velocity=None):
     """The checks of the post-processing level: the verification against the samples (the rounding), the analytic
     values of the noise (its statistics, the vorticity of differences of white noise), the vorticity of the mean
-    (vort: its RMS error, 1/pair, the floor of the grid) and the mean gradient dU/dY (gradient: its RMS error, % of its
-    largest value: the smoothing of the post-processing)."""
+    (vort: its RMS error, 1/pair, the floor of the grid), the mean gradient dU/dY (gradient: its RMS error, % of its
+    largest value: the smoothing of the post-processing), the out-of-plane gradient dW/dz of the mean (out_of_plane: its
+    RMS error, % of the RMS of the velocity gradients: the differences of the grid) and, for an axisymmetric flow, the
+    out-of-plane velocity at the edge of the light sheet (out_of_plane_velocity: its RMS error, % of its RMS)."""
     def post(scenario, op, metric, limit, label, **kw):
         if op == "within":
             return within(scenario, "post", metric, limit[0], limit[1], label, level="post", **kw)
@@ -194,6 +196,14 @@ def post_checks(vort=None, gradient=None, steady=True):
     if vort is not None:
         checks.append(post("exact", "<=", "vort_mean_error", vort,
                            "Vorticity of the mean: RMS error (10⁻³/pair; the differences on the grid)"))
+    if out_of_plane is not None:
+        checks.append(post("exact", "<=", "out_of_plane_error", out_of_plane,
+                           "Out-of-plane gradient dw/dz = -(du/dx + dv/dy) of the mean: RMS error (% of the RMS of the "
+                           "velocity gradients; the differences on the grid)"))
+    if out_of_plane_velocity is not None:
+        checks.append(post("exact", "<=", "out_of_plane_velocity_error", out_of_plane_velocity,
+                           "Out-of-plane velocity at the edge of the light sheet, w = Δz/2 · dw/dz: RMS error against "
+                           "the velocity across the plane there (% of its RMS)"))
     if gradient is not None:
         checks += [
             post("exact", "<=", "gradient_error", gradient,
@@ -367,7 +377,8 @@ def turbulence_chain_checks():
 class Case:
     """A flow of the benchmark (flows.py: its key) with its sampling and its checks. seeding: particles per pixel of
     each pair; pairs: pairs (independent samples) per scenario; spacing: of the grid (px), and the size of the bins;
-    regression: the SPICY settings changed from the defaults of VelociHub; binning: the settings of the PTV."""
+    regression: the SPICY settings changed from the defaults of VelociHub; binning: the settings of the PTV; levels:
+    those it runs at (None: all)."""
 
     key: str
     checks: list
@@ -377,6 +388,11 @@ class Case:
     regression: dict = field(default_factory=dict)
     binning: dict = field(default_factory=lambda: {"min_particles": 1, "median_test": 2.0})
     seed: int = 0
+    levels: tuple = None
+
+    def runs(self, level):
+        """The case runs at this level."""
+        return self.levels is None or level in self.levels
 
     def flow(self):
         return FLOWS[self.key]()
@@ -401,7 +417,7 @@ def _cases():
             below("nominal", "spicy_ptv", "rms_body", 0.35, "SPICY (PTV): RMS error next to the cylinder (px)"),
             within("nominal", "spicy_ptv", "peak_speed_ratio", 0.95, 1.06,
                    "SPICY (PTV): highest speed / exact (the shoulders of the cylinder)"),
-        ] + post_checks(vort=0.003, gradient=0.9)
+        ] + post_checks(vort=0.003, gradient=0.9, out_of_plane=12.6)
           + image_checks("clean_pod1", piv_rms=0.13, links=840, wrong=0.3, link_rms=0.2, track=22, binned=0.19,
                          piv_outliers=1.6, known={"default_piv": DEFAULT_MODES})
           + hard_checks(piv_rms=0.19, wrong=5.3)
@@ -411,7 +427,7 @@ def _cases():
             below("nominal", "spicy_ptv", "half_width_error", 1.0, "SPICY (PTV): RMS error of the jet half-width (px)"),
             above("nominal", "spicy_ptv", "shear_ratio", "exact.shear_ratio",
                   "SPICY (PTV): peak shear at least that of the exact field on the grid", factor=0.95),
-        ] + post_checks(vort=0.03, gradient=14)
+        ] + post_checks(vort=0.03, gradient=14, out_of_plane=0.29)
           + image_checks("clean_none", piv_rms=0.19, links=960, wrong=0.3, link_rms=0.16, track=31, binned=0.24,
                          piv_outliers=0.6, known={"pod1": STILL_FLUID, "default_piv": DEFAULT_MODES})
           + hard_checks(piv_rms=0.39, wrong=6.6, ref="hard_none", known=STILL_FLUID)
@@ -425,7 +441,7 @@ def _cases():
             above("nominal", "spicy_ptv", "transfer_48", 0.2, "SPICY (PTV): amplitude kept at λ = 48 px"),
             above("nominal", "spicy_piv", "transfer_80", 0.9, "SPICY (PIV): amplitude kept at λ = 80 px",
                   known_issue=PIV_RESOLUTION),
-        ] + post_checks(vort=0.1, gradient=30) + [
+        ] + post_checks(vort=0.1, gradient=30, out_of_plane=0.01) + [
             below("exact", "post", "gradient_transfer_theory_error", 0.005,
                   "Mean dU/dY: amplitude kept at each wavelength = theory, sin(kh)/kh × the Gaussian smoothing "
                   "(largest difference)", level="post"),
@@ -439,7 +455,7 @@ def _cases():
                   "SPICY (PTV): RMS error of the momentum thickness θ (%)"),
             within("nominal", "spicy_ptv", "wall_gradient_ratio", 0.9, 1.1,
                    "SPICY (PTV): dU/dY next to the wall / exact"),
-        ] + post_checks(vort=0.001, gradient=2.6) + [
+        ] + post_checks(vort=0.001, gradient=2.6, out_of_plane=0.48) + [
             below("exact", "post", "gradient_error_after", 1.4,
                   "Mean dU/dY smoothed after the differences: RMS error (%; closer at the wall)", level="post"),
             within("exact", "post", "wall_gradient_ratio_after", 0.95, 1.1,
@@ -450,13 +466,16 @@ def _cases():
           + chain_checks(mean={"piv": 0.065, "ptv": 0.056, "piv_spicy": 0.11, "ptv_spicy": 0.034},
                          vort={"piv": 0.0034, "ptv": 0.0027}), seed=50),
         Case("turbulence", common_checks(rms=0.16, rms_piv=0.16, vort=0.014, known={"edges": EDGES})
-             + post_checks(vort=0.001, steady=False)
+             + post_checks(vort=0.001, steady=False, out_of_plane=0.2)
              + turbulence_post_checks()
              + image_checks("clean_pod1", piv_rms=0.19, links=670, wrong=0.3, link_rms=0.23, track=23, binned=0.27,
                             piv_outliers=0.5)
              + hard_checks(piv_rms=0.26, wrong=6.6)
              + chain_checks(mean={"piv": 0.052, "ptv": 0.075, "piv_spicy": 0.09, "ptv_spicy": 0.094},
                             vort={"piv": 0.0018, "ptv": 0.0026}, extra=turbulence_chain_checks()), seed=60),
+        # The post level only: the out-of-plane gradient and velocity of an axisymmetric flow (exact fields)
+        Case("round_jet", post_checks(vort=0.0013, gradient=3.0, out_of_plane=0.57, out_of_plane_velocity=12.6),
+             seed=70, levels=("post",)),
     ]
 
 

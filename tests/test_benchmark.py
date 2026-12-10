@@ -51,15 +51,28 @@ def benchmark(request):
 
 @pytest.mark.parametrize("key", list(FLOWS))
 def test_flows_divergence_free(key):
-    """The analytic flows are divergence-free (their formulas checked), and 0 inside their body."""
+    """The analytic flows are incompressible (their formulas checked), and 0 inside their body: the planar ones
+    divergence-free (dw/dz = 0); the round jet axisymmetric, du/dx + dv/dr + v/r = 0, so dw/dz = v/r in its plane, and
+    its velocity across the plane at a small distance z is z v/r."""
     flow = FLOWS[key]()
     X, Y = np.meshgrid(np.linspace(1, WIDTH - 1, 60), np.linspace(1, HEIGHT - 1, 40))
     solid = flow.solid(X, Y)
     # Away from the surface of the body (the differences would straddle it)
     near = flow.solid(X + 1, Y) | flow.solid(X - 1, Y) | flow.solid(X, Y + 1) | flow.solid(X, Y - 1)
-    assert np.abs(flow.divergence(X, Y, 3.0)[~near]).max() < 1e-6
     U, V = flow.velocity(X, Y, 3.0)
     assert not U[solid].any() and not V[solid].any()
+    if flow.planar:
+        assert np.abs(flow.divergence(X, Y, 3.0)[~near]).max() < 1e-6
+        assert not flow.out_of_plane_velocity(X, Y, 2.5).any()
+        return
+    r = Y - flow.yc
+    off = np.abs(r) > 1
+    v_over_r = V[off] / r[off]
+    assert flow.divergence(X, Y)[off] == pytest.approx(-v_over_r, abs=1e-8)
+    assert flow.out_of_plane_gradient(X, Y)[off] == pytest.approx(v_over_r, abs=1e-8)
+    assert np.abs(v_over_r).max() > 1e-3  # not 0: the test of the out-of-plane gradient
+    W = flow.out_of_plane_velocity(X, Y, 0.01)
+    assert W[off] == pytest.approx(0.01 * v_over_r, rel=1e-3, abs=1e-12)
 
 
 def test_blasius_thicknesses():

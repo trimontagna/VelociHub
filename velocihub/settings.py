@@ -286,8 +286,10 @@ def results_pipeline(section):
 # The camera of the batch settings and of the API ({key: value}, the keys of piv.Camera), and as the side panel of
 # the post-processing keeps it in the project file ({key: text}): the keys of both, their defaults
 CAMERA_KEYS = {"fov_width_mm": "fov_width", "fov_height_mm": "fov_height", "x_offset_mm": "x_offset",
-               "y_offset_mm": "y_offset", "x_shift": "x_shift", "y_shift": "y_shift", "frame_rate_hz": "frame_rate"}
-CAMERA_DEFAULTS = {"fov_height_mm": None, "x_offset_mm": 0.0, "y_offset_mm": 0.0, "x_shift": 0.0, "y_shift": 0.0,
+               "y_offset_mm": "y_offset", "x_shift": "x_shift", "y_shift": "y_shift", "frame_rate_hz": "frame_rate",
+               "sheet_thickness_mm": "sheet_thickness"}
+CAMERA_DEFAULTS = {"fov_height_mm": None, "sheet_thickness_mm": None, "x_offset_mm": 0.0, "y_offset_mm": 0.0,
+                   "x_shift": 0.0, "y_shift": 0.0,
                    "frame_rate_hz": piv.DEFAULT_FRAME_RATE}
 
 

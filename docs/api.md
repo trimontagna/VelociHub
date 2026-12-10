@@ -249,7 +249,7 @@ print(f.settings["engine"], f.settings["pairs"][:3])
 | Interface | API |
 |---|---|
 | Vector fields folder | `vh.load_vectors(path)` (`vectors.npz`, its folder, or a folder of DynamicStudio CSV files) |
-| Camera and acquisition | `camera = vh.Camera(fov_width_mm=196.1, fov_height_mm=None, x_shift=0, y_shift=0.5, x_offset_mm=0, y_offset_mm=0, frame_rate_hz=150)` (`fov_height_mm` None: square pixels; the origin at `x_shift`, `y_shift` fractions of the field of view from its bottom-left corner; `vh.jet.jet_camera(1)`: a field of view of the jet measurements) |
+| Camera and acquisition | `camera = vh.Camera(fov_width_mm=196.1, fov_height_mm=None, x_shift=0, y_shift=0.5, x_offset_mm=0, y_offset_mm=0, frame_rate_hz=150, sheet_thickness_mm=1.5)` (`fov_height_mm` None: square pixels; `sheet_thickness_mm` None: no out-of-plane velocity; the origin at `x_shift`, `y_shift` fractions of the field of view from its bottom-left corner; `vh.jet.jet_camera(1)`: a field of view of the jet measurements) |
 | Scale space: Sensor | `fields = vh.load_vectors(path)` |
 | Scale space: Physical | `fields = vh.load_vectors(path, camera=camera)` |
 

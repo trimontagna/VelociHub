@@ -17,7 +17,9 @@ from .flows import HEIGHT, WIDTH
 
 # The camera of the cases: mm per pixel, frames per second
 MM_PER_PX, FRAME_RATE = 0.2, 1000.0
-CAMERA = Camera(fov_width_mm=WIDTH * MM_PER_PX, frame_rate_hz=FRAME_RATE)
+# A light sheet of 1 mm (5 px): the out-of-plane velocity estimated at its edge, z = 0.5 mm
+SHEET_MM = 1.0
+CAMERA = Camera(fov_width_mm=WIDTH * MM_PER_PX, frame_rate_hz=FRAME_RATE, sheet_thickness_mm=SHEET_MM)
 # m/s per px/pair, 1/s per 1/pair
 MS_PER_PX = MM_PER_PX * 1e-3 * FRAME_RATE
 PER_S = FRAME_RATE

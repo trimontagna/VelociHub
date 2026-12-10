@@ -75,7 +75,9 @@ class Camera:
     x_shift, y_shift: the origin of the axes, from the bottom-left corner of the images, in fractions of the width
     and of the height of the field of view: x = 0 at x_shift times the width from the left edge, y = 0 at y_shift
     times the height from the bottom edge, y upwards (0, 0: the bottom-left corner; y_shift = 0.5: the middle of the
-    height, e.g. a jet centred in the images; 0.5, 0.5: the centre)."""
+    height, e.g. a jet centred in the images; 0.5, 0.5: the centre);
+    sheet_thickness_mm: thickness of the light sheet, for the out-of-plane velocity the post-processing estimates at
+    its edge (incompressible flow; None: not estimated)."""
 
     fov_width_mm: float
     x_offset_mm: float = 0.0
@@ -86,6 +88,7 @@ class Camera:
     fov_height_mm: float = None
     x_shift: float = 0.0
     y_shift: float = 0.0
+    sheet_thickness_mm: float = None
 
     def __post_init__(self):
         self.fov_width_mm, self.x_offset_mm = float(self.fov_width_mm), float(self.x_offset_mm)
@@ -97,6 +100,10 @@ class Camera:
             raise ValueError("The width of the field of view and the frame rate must be positive")
         if self.fov_height_mm is not None and not self.fov_height_mm > 0:
             raise ValueError("The height of the field of view must be positive (empty: square pixels)")
+        self.sheet_thickness_mm = (float(self.sheet_thickness_mm) if self.sheet_thickness_mm not in (None, "")
+                                   else None)
+        if self.sheet_thickness_mm is not None and not self.sheet_thickness_mm > 0:
+            raise ValueError("The thickness of the light sheet must be positive (empty: unknown)")
         if not (np.isfinite(self.x_shift) and np.isfinite(self.y_shift)):
             raise ValueError("The shifts of the axes must be numbers (fractions of the field of view)")
         if float(self.frame_step) != int(self.frame_step) or float(self.pair_step) != int(self.pair_step):
