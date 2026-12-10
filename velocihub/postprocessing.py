@@ -57,6 +57,10 @@ FIGURES = [("velocity", "Instantaneous Velocity |u|"),
            ("mean_vorticity", "Mean Vorticity ω"),
            ("mean_vorticity_abs", "Mean Vorticity ω (absolute value)"),
            ("vorticity_rms", "RMS of Vorticity ω"),
+           ("out_of_plane_gradient", "Instantaneous out-of-plane gradient ∂w/∂z"),
+           ("mean_out_of_plane_gradient", "Mean out-of-plane gradient ∂w/∂z"),
+           ("out_of_plane_velocity", "Instantaneous out-of-plane velocity w (sheet edge)"),
+           ("mean_out_of_plane_velocity", "Mean out-of-plane velocity w (sheet edge)"),
            ("u_rms", "RMS of Velocity u"),
            ("v_rms", "RMS of Velocity v"),
            ("turbulence_intensity", "Turbulence intensity Tu (Velocity RMS based)"),
@@ -107,6 +111,8 @@ NOT_PIV = "Only for the results of a PIV (correlation), not of a PTV"
 FIGURE_GROUPS = [("Velocity", ("velocity", "u", "v", "mean_magnitude", "mean_velocity", "mean_v", "u_rms", "v_rms",
                               "skewness_u", "kurtosis_u", "skewness_v", "kurtosis_v")),
                  ("Vorticity", ("vorticity", "mean_vorticity", "mean_vorticity_abs", "vorticity_rms")),
+                 ("Out of plane", ("out_of_plane_gradient", "mean_out_of_plane_gradient", "out_of_plane_velocity",
+                                   "mean_out_of_plane_velocity")),
                  ("Turbulence", ("turbulence_intensity", "turbulence_intensity_map", "reynolds_stress",
                                  "reynolds_stress_abs", "tke", "integral_time", "integral_length_x",
                                  "integral_length_y", "integral_length_vx", "integral_length_vy", "ke_time",
@@ -138,6 +144,9 @@ FIGURE_SYMBOLS = {"velocity": r"|\mathbf{u}|", "u": "u", "v": "v", "mean_magnitu
                   "mean_velocity": r"\overline{u}", "mean_v": r"\overline{v}", "vorticity": r"\omega",
                   "mean_vorticity": r"\overline{\omega}", "mean_vorticity_abs": r"|\overline{\omega}|",
                   "vorticity_rms": r"\sigma_\omega", "u_rms": r"\sigma_u", "v_rms": r"\sigma_v",
+                  "out_of_plane_gradient": r"\partial w/\partial z",
+                  "mean_out_of_plane_gradient": r"\partial\overline{w}/\partial z", "out_of_plane_velocity": "w",
+                  "mean_out_of_plane_velocity": r"\overline{w}",
                   "turbulence_intensity": r"Tu_{\%}", "turbulence_intensity_map": r"Tu_{\%}", "reynolds_stress": r"\tau",
                   "reynolds_stress_abs": r"|\tau|", "tke": "k", "integral_time": "T_u", "integral_length_x": "L_x^u",
                   "integral_length_y": "L_y^u", "integral_length_vx": "L_x^v", "integral_length_vy": "L_y^v",
@@ -159,12 +168,16 @@ assert set(MAP_FIGURES) == set(FIGURE_SYMBOLS)
 # Figures of one map (the others are those of all the maps): the instantaneous fields, the turbulence intensity
 # of a map (its fluctuation from the mean) and its vorticity
 INSTANTANEOUS = {"velocity", "u", "v", "vorticity", "turbulence_intensity_map", "displacement", "displacement_x",
-                 "displacement_y", "peak_ratio_map"} | lagrangian.INSTANTANEOUS | imaging.INSTANTANEOUS
+                 "displacement_y", "peak_ratio_map", "out_of_plane_gradient", "out_of_plane_velocity"} | lagrangian.INSTANTANEOUS | imaging.INSTANTANEOUS
 # Element of the names of the figures exported ([project]_PostProcessing_[element](_[map]).png)
 FIGURE_FILES = {"velocity": "InstantaneousVelocity", "u": "InstantaneousU", "v": "InstantaneousV",
                 "mean_magnitude": "MeanVelocity", "mean_velocity": "MeanU", "mean_v": "MeanV",
                 "vorticity": "InstantaneousVorticity", "mean_vorticity": "MeanVorticity",
                 "mean_vorticity_abs": "MeanVorticityAbs", "vorticity_rms": "VorticityRms", "u_rms": "URms", "v_rms": "VRms",
+                "out_of_plane_gradient": "InstantaneousOutOfPlaneGradient",
+                "mean_out_of_plane_gradient": "MeanOutOfPlaneGradient",
+                "out_of_plane_velocity": "InstantaneousOutOfPlaneVelocity",
+                "mean_out_of_plane_velocity": "MeanOutOfPlaneVelocity",
                 "turbulence_intensity": "TurbulenceIntensity",
                 "turbulence_intensity_map": "InstantaneousTurbulenceIntensity", "reynolds_stress": "ReynoldsStress",
                 "reynolds_stress_abs": "ReynoldsStressAbs", "tke": "TurbulentKineticEnergy",
@@ -185,6 +198,11 @@ FIGURE_FILES = {"velocity": "InstantaneousVelocity", "u": "InstantaneousU", "v":
                 "reynolds_gradient": "ReynoldsStressGradient", "reynolds_gradient_abs": "ReynoldsStressGradientAbs",
                 "vorticity_gradient": "MeanVorticityGradient", "vorticity_gradient_abs": "MeanVorticityGradientAbs",
                 **lagrangian.FIGURE_FILES, **imaging.FIGURE_FILES, **JET_FILES}
+# The out-of-plane velocity (figures OUT_OF_PLANE_VELOCITY): w at the edge of the light sheet, why it can't be drawn
+OUT_OF_PLANE_VELOCITY = {"out_of_plane_velocity", "mean_out_of_plane_velocity"}
+NO_SHEET = ("Enter the light-sheet thickness (Camera and acquisition): w = 0 in the measurement plane gives "
+            "w = Δz/2 · ∂w/∂z at the edge of the sheet")
+SHEET_SENSOR = "In the physical space only (the light-sheet thickness is in mm)"
 # Smoothing of the maps of the gradients by default (cells, Gaussian, the holes ignored: PostSettings.gradient_sigma).
 # 1.5 before VelociHub 1.2: the benchmark (docs/benchmark.md) showed it never the best on its flows, even with the
 # noise of a single map in the mean field
@@ -410,11 +428,12 @@ class PostProcessing(JetAnalysis, ImageAnalysis, LagrangianAnalysis, FieldAnalys
     # Times L_ref over u_ref (u_ref² for the stress), in 1/s (m/s²) without the reference length
     PER_LENGTH = {"vorticity", "mean_vorticity", "mean_vorticity_abs", "vorticity_rms", "velocity_gradient",
                   "velocity_gradient_abs", "axial_gradient", "axial_gradient_abs", "reynolds_gradient",
-                  "reynolds_gradient_abs", "vorticity_gradient", "vorticity_gradient_abs"}
+                  "reynolds_gradient_abs", "vorticity_gradient", "vorticity_gradient_abs", "out_of_plane_gradient",
+                  "mean_out_of_plane_gradient"}
     # Times L_ref over u_ref² (acceleration_factor)
     ACCELERATIONS = {"mean_acceleration", "mean_acceleration_x", "mean_acceleration_y"}
     SCALED = {"velocity", "u", "v", "mean_magnitude", "mean_velocity", "mean_v", "u_rms", "v_rms", "reynolds_stress",
-              "reynolds_stress_abs", "tke", "ptv_tracks"} | PER_LENGTH | ACCELERATIONS
+              "reynolds_stress_abs", "tke", "ptv_tracks"} | OUT_OF_PLANE_VELOCITY | PER_LENGTH | ACCELERATIONS
     # The modes of the POD don't change the instantaneous maps
     DISPLAY_SETTINGS = ("pod_mode", "pod_mode_last", "pod_combine")
 
@@ -446,6 +465,8 @@ class PostProcessing(JetAnalysis, ImageAnalysis, LagrangianAnalysis, FieldAnalys
             return self.imaging_missing(key) is None
         if key in JET_FILES:
             return self.jet_off(key) is None
+        if key in OUT_OF_PLANE_VELOCITY:
+            return self.sheet_missing() is None
         return key not in lagrangian.FIGURE_FILES or self.ptv_missing(key) is None
 
     def instantaneous(self, key):
@@ -551,6 +572,48 @@ class PostProcessing(JetAnalysis, ImageAnalysis, LagrangianAnalysis, FieldAnalys
                 F[~st["reliable"]] = np.nan
             return dict(mean=mean, rms=rms)
         return self.windowed("vorticity", (s.outlier_k), compute)
+
+    def divergence_of(self, U, V):
+        """In-plane divergence dU/dx + dV/dy of velocity fields (..., row, column), by central differences on the grid
+        (one-sided at its edges; 1/s, 1/pair for vector fields in pixels). For an incompressible flow, continuity makes
+        it minus the out-of-plane gradient: dW/dz = -(dU/dx + dV/dy)."""
+        f = self.fields
+        mm = 1.0 if f.settings.get("units") == "px" else 1e-3
+        x, y = f.x[0].astype(np.float64) * mm, f.y[:, 0].astype(np.float64) * mm
+        with quiet():
+            return (np.gradient(np.asarray(U, np.float64), x, axis=-1)
+                    + np.gradient(np.asarray(V, np.float64), y, axis=-2))
+
+    def out_of_plane_gradient(self):
+        """The out-of-plane gradient of the mean field, dW/dz = -(dU/dx + dV/dy) (incompressible flow), at the reliable
+        grid points (1/s; 1/pair in the sensor space)."""
+        s = self.settings
+
+        def compute():
+            st = self.statistics()
+            F = -self.divergence_of(st["mean_U"], st["mean_V"])
+            F[~st["reliable"]] = np.nan
+            return F
+        return self.windowed("out_of_plane_gradient", (s.outlier_k), compute)
+
+    def sheet_half_thickness(self):
+        """Half the thickness of the light sheet (m, Camera.sheet_thickness_mm of the fields): the distance from the
+        measurement plane at which the out-of-plane velocity is estimated, w = z dW/dz with w = 0 in the plane. None
+        in the sensor space or if it is unknown."""
+        if self.sensor():
+            return None
+        thickness = (self.fields.settings.get("camera") or {}).get("sheet_thickness_mm")
+        return float(thickness) / 2 * 1e-3 if thickness else None
+
+    def sheet_missing(self):
+        """Why the out-of-plane velocity can't be estimated (None if it can)."""
+        if self.sensor():
+            return SHEET_SENSOR
+        return NO_SHEET if self.sheet_half_thickness() is None else None
+
+    def sheet_text(self):
+        """The light-sheet thickness, in the titles of the out-of-plane velocity."""
+        return rf"$z = \Delta z/2$, $\Delta z$ = {num2str(self.sheet_half_thickness() * 2e3)} mm"
 
     def higher_order(self):
         """Skewness m3 / m2^1.5 and kurtosis m4 / m2² (3 for a Gaussian) of u and v at the reliable grid
@@ -770,6 +833,11 @@ class PostProcessing(JetAnalysis, ImageAnalysis, LagrangianAnalysis, FieldAnalys
             return 0, self.limits(np.stack([self.turbulence_intensity_map(k) for k in range(f.n)[sub]]))[1]
         if key == "vorticity":
             return self.limits(self.vorticity_of(f.U[sub], f.V[sub]) * self.vorticity_factor()[0], symmetric=True)
+        if key == "out_of_plane_gradient":
+            return self.limits(-self.divergence_of(f.U[sub], f.V[sub]) * self.vorticity_factor()[0], symmetric=True)
+        if key == "out_of_plane_velocity":
+            h = self.sheet_half_thickness() or 0.0
+            return self.limits(self.velocity(-h * self.divergence_of(f.U[sub], f.V[sub]), "")[0], symmetric=True)
         raise KeyError(key)
 
     def map_available(self, key):
@@ -785,6 +853,8 @@ class PostProcessing(JetAnalysis, ImageAnalysis, LagrangianAnalysis, FieldAnalys
             return self.imaging_missing(key) is None
         if key in JET_MAPS:
             return self.jet_off(key) is None and self.potential_core()["error"] is None
+        if key in OUT_OF_PLANE_VELOCITY:
+            return self.sheet_missing() is None
         return True
 
     def missing(self, key):
@@ -797,6 +867,8 @@ class PostProcessing(JetAnalysis, ImageAnalysis, LagrangianAnalysis, FieldAnalys
             return "The displacements in pixels are unknown"
         if key == "peak_ratio_map" and f.peak_ratio is None:
             return "The correlation peak ratio is unknown"
+        if key in OUT_OF_PLANE_VELOCITY:
+            return self.sheet_missing()
         return None
 
     def draw_map(self, fig, key, k, prefix, when, lim):
@@ -820,6 +892,15 @@ class PostProcessing(JetAnalysis, ImageAnalysis, LagrangianAnalysis, FieldAnalys
             factor, label = self.vorticity_factor()
             self.map(fig, self.vorticity_of(U, V) * factor, rf"{prefix}Instantaneous vorticity $\omega${when}",
                      label, "RdBu_r", *lim)
+        elif key == "out_of_plane_gradient":
+            factor, label = self.vorticity_factor(r"\partial w/\partial z")
+            self.map(fig, -self.divergence_of(U, V) * factor,
+                     rf"{prefix}Out-of-plane gradient $\partial w/\partial z = -(\partial u/\partial x + "
+                     rf"\partial v/\partial y)${when}", label, "RdBu_r", *lim)
+        elif key == "out_of_plane_velocity":
+            F, label = self.velocity(-self.sheet_half_thickness() * self.divergence_of(U, V), "w")
+            self.map(fig, F, rf"{prefix}Out-of-plane velocity $w$ at {self.sheet_text()}{when}", label, "RdBu_r",
+                     *lim)
         elif key == "displacement":
             du, dv = self.hold(f.u_px, k), self.hold(f.v_px, k)
             self.map(fig, np.hypot(du, dv), rf"{prefix}Instantaneous displacement $|d|${when}",
@@ -1106,6 +1187,20 @@ class PostProcessing(JetAnalysis, ImageAnalysis, LagrangianAnalysis, FieldAnalys
         factor, label = self.vorticity_factor(r"\sigma_\omega")
         self.stat_map(fig, prefix, self.vorticity_statistics()["rms"] * factor,
                       r"Vorticity fluctuations (RMS) $\sigma_\omega$", label, "magma", low=0, key="vorticity_rms")
+
+    def draw_mean_out_of_plane_gradient(self, fig, prefix):
+        factor, label = self.vorticity_factor(r"\partial\overline{w}/\partial z")
+        self.stat_map(fig, prefix, self.out_of_plane_gradient() * factor,
+                      r"Mean out-of-plane gradient $\partial\overline{w}/\partial z = -(\partial\overline{u}/\partial x"
+                      r" + \partial\overline{v}/\partial y)$", label, "RdBu_r", True, key="mean_out_of_plane_gradient")
+
+    def draw_mean_out_of_plane_velocity(self, fig, prefix):
+        key = "mean_out_of_plane_velocity"
+        if self.sheet_missing():
+            return self.message(fig, FIGURE_TITLES[key], self.sheet_missing())
+        F, label = self.velocity(self.sheet_half_thickness() * self.out_of_plane_gradient(), r"\overline{w}")
+        self.stat_map(fig, prefix, F, rf"Mean out-of-plane velocity $\overline{{w}}$ at {self.sheet_text()}", label,
+                      "RdBu_r", True, key=key)
 
     def draw_mean_displacement(self, fig, prefix):
         # The mean of the norm, with the arrows of the mean displacement

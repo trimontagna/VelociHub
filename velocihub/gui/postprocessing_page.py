@@ -122,6 +122,11 @@ CAMERA_SETTINGS = [
      f"{num2str(piv.DEFAULT_FRAME_RATE)} Hz by default (times in frames); {num2str(jet.PRESET_FRAME_RATE)} Hz for "
      "the jet measurements (the names of the DynamicStudio exports give the time of each image, e.g. 000001-6.6672 "
      "= 6.6672 ms = 1 / 150 s)."),
+    ("sheet_thickness", "Light-sheet thickness (mm)", "",
+     "Thickness Δz of the light sheet, for the out-of-plane velocity (menu Out of plane): for an incompressible "
+     "flow, ∂w/∂z = −(∂u/∂x + ∂v/∂y), and w = 0 in the measurement plane gives w = Δz/2 · ∂w/∂z at the edge of "
+     "the sheet, the out-of-plane velocity a particle can have and still stay in it. Empty: w not estimated (∂w/∂z "
+     "is drawn anyway)."),
 ]
 # The camera settings of the side panel and the keys of piv.Camera (the batch settings)
 CAMERA_FIELDS = {key: path for path, key in CAMERA_KEYS.items()}
@@ -365,7 +370,9 @@ def post_fields(settings):
               Field(("camera", "y_offset_mm"), "Vert. offset of the field of view (mm)", "float", default=0.0,
                     help=camera["y_offset"]),
               Field(("camera", "frame_rate_hz"), "Frame rate (Hz)", "float", default=piv.DEFAULT_FRAME_RATE,
-                    help=camera["frame_rate"])]
+                    help=camera["frame_rate"]),
+              Field(("camera", "sheet_thickness_mm"), "Light-sheet thickness (mm; empty: unknown)", "optional",
+                    help=camera["sheet_thickness"])]
     defaults = PostSettings()
     for f in dataclass_fields(PostSettings):
         default = getattr(defaults, f.name)

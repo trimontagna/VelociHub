@@ -23,7 +23,7 @@ from dataclasses import replace
 
 from ..postprocessing import PostProcessing, PostSettings, gradient_nan, smooth_nan
 from .flows import HEIGHT
-from .measurement import CAMERA, MM_PER_PX, MS_PER_PX, PER_S, write_exact
+from .measurement import CAMERA, MM_PER_PX, MS_PER_PX, PER_S, SHEET_MM, write_exact
 
 # Maps of the steady cases, of the turbulence (time-resolved)
 POST_MAPS, TURBULENCE_MAPS = 200, 2000
@@ -197,6 +197,28 @@ def peak_shear(flow, G, X, Y, status):
     return np.array(deltas), np.array(ratios)
 
 
+def out_of_plane_metrics(m, flow, X, Y, post, inner, noise):
+    """The out-of-plane gradient dW/dz = -(dU/dX + dV/dY) of the mean field (incompressible flow) against the exact
+    one (0 for the planar flows, V/r for the round jet): its RMS error in % of the RMS of the exact velocity gradients
+    (out_of_plane_error; the differences of the grid, interior points, without noise). For an axisymmetric flow, the
+    out-of-plane velocity at the edge of the light sheet (z = SHEET_MM / 2), w = z dW/dz, against the exact velocity
+    across the plane there (V(rho) z / rho): its RMS error in % of the RMS of the exact one (out_of_plane_velocity_error:
+    the grid and the linear integration from w = 0 in the plane)."""
+    if noise or not inner.any():
+        return
+    G = flow.out_of_plane_gradient(X, Y)
+    grads = np.sqrt(sum(g ** 2 for g in flow.gradients(X, Y)))
+    scale = _rms(grads, inner)
+    if scale > 1e-9:
+        m["out_of_plane_error"] = 100 * _rms(post.out_of_plane_gradient() / PER_S - G, inner) / scale
+    if not flow.planar:
+        z = SHEET_MM / 2 / MM_PER_PX
+        W = flow.out_of_plane_velocity(X, Y, z)
+        w = post.sheet_half_thickness() * post.out_of_plane_gradient() / MS_PER_PX
+        m["out_of_plane_velocity_error"] = 100 * _rms(w - W, inner) / _rms(W, inner)
+        m["out_of_plane_gradient_error"] = 100 * _rms(post.out_of_plane_gradient() / PER_S - G, inner) / _rms(G, inner)
+
+
 def post_metrics(flow, case, fields, post, noise, times):
     """The metrics of a post-processing (post) of exact fields with a noise (px) against the samples and the
     analytic values. All in px and pairs (the physical values divided by the camera's)."""
@@ -257,6 +279,7 @@ def post_metrics(flow, case, fields, post, noise, times):
     if flow.steady and noise:
         # Central differences of white noise: var(dv/dx) = var(du/dy) = noise² / (2 h²)
         m["vort_rms_ratio"] = _median(vs["rms"] / PER_S, inner) / (noise / case.spacing)
+    out_of_plane_metrics(m, flow, X, Y, post, inner, noise)
     gf = post.gradient_fields()
     scale = np.nanmax(np.abs(dUdY[flowing])) if flowing.any() else 0
     if scale > 0:

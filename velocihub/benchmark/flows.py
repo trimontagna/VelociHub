@@ -2,9 +2,11 @@
 
 Every flow is defined in the frame of the post-processing (sensor space): X to the right and Y upwards from the
 bottom-left corner of the images, in pixels, the displacement (U, V) in px per pair (per frame: the pairs are
-consecutive frames), at the time t in frames (only the turbulence changes with time). All of them are exactly
+consecutive frames), at the time t in frames (only the turbulence changes with time). The planar flows are exactly
 divergence-free (they derive from a stream function), so that the divergence of a result measures its error alone and
-the divergence penalty of SPICY can be tested on any of them. A flow may have a body (a solid region, masked): no
+the divergence penalty of SPICY can be tested on any of them; their out-of-plane gradient dW/dz is 0. The round jet is
+axisymmetric, seen in a plane through its axis (a Stokes stream function): its in-plane divergence is -V/r, the
+out-of-plane gradient dW/dz = V/r of an incompressible flow. A flow may have a body (a solid region, masked): no
 particle there, the grid points inside it masked.
 
     flow = FLOWS["cylinder"]()
@@ -60,12 +62,23 @@ class Flow:
         return dvdx - dudy
 
     def divergence(self, X, Y, t=0.0):
-        """dU/dX + dV/dY (1/pair): 0 for every flow of the benchmark (a check of their formulas)."""
+        """dU/dX + dV/dY (1/pair): 0 for the planar flows (a check of their formulas)."""
         dudx, _, _, dvdy = self.gradients(X, Y, t)
         return dudx + dvdy
 
+    def out_of_plane_gradient(self, X, Y, t=0.0):
+        """dW/dz in the plane of the flow (1/pair): -(dU/dX + dV/dY), the continuity of an incompressible flow."""
+        return -self.divergence(X, Y, t)
+
+    def out_of_plane_velocity(self, X, Y, z, t=0.0):
+        """The out-of-plane velocity W at the distance z (px) from the plane (px per pair): 0 for the planar
+        flows."""
+        return np.zeros(np.broadcast(np.asarray(X), np.asarray(Y)).shape)
+
     # The flow doesn't change with time
     steady = True
+    # A planar flow (False: axisymmetric, seen in a plane through its axis)
+    planar = True
 
 
 class Uniform(Flow):
@@ -395,5 +408,59 @@ class Turbulence(Flow):
                 "Integral time (frames)": f"{self.integral_time():.2f}"}
 
 
+class RoundJet(Flow):
+    """A round jet seen in a plane through its axis: Gaussian profiles U = U0 c exp(-r²/b²) whose width b grows
+    linearly downstream and whose centre-line velocity c U0 falls as b0 / b (the momentum of a round jet kept), r = Y -
+    Yc the distance from the axis. It derives from the Stokes stream function psi = U0 c b² (1 - exp(-r²/b²)) / 2 (U =
+    dpsi/dr / r, V = -dpsi/dX / r): exactly axisymmetric and incompressible, dU/dX + dV/dr + V/r = 0. In the plane,
+    the in-plane divergence is -V/r, so the out-of-plane gradient of continuity is dW/dz = V/r, and off the plane, at
+    the distance z, the velocity across it is W = V(rho) z / rho, rho = sqrt(r² + z²): the test of the out-of-plane
+    gradient and velocity of the post-processing."""
+
+    key = "round_jet"
+    name = "Round jet (axisymmetric)"
+    description = ("A round jet seen in a plane through its axis: Gaussian profiles that widen linearly downstream, "
+                   "the centre-line velocity falling as 1 / width. Axisymmetric and incompressible, so its in-plane "
+                   "divergence isn't 0: the out-of-plane gradient dW/dz = V/r, and the velocity across the plane at "
+                   "a distance z, both known exactly.")
+    planar = False
+
+    def __init__(self, u=4.0, b0=48.0, spread=0.1, yc=HEIGHT / 2):
+        self.u_ref, self.b0, self.spread, self.yc = u, b0, spread, yc
+        self.l_ref = 2 * b0
+
+    def width(self, X):
+        return self.b0 + self.spread * np.asarray(X, np.float64)
+
+    def _radial(self, X, r):
+        """U and V at the distance r from the axis (signed: V points away from the axis on both sides)."""
+        b = self.width(X)
+        r = np.asarray(r, np.float64)
+        E = np.exp(-(r / b) ** 2)
+        g, dg = self.b0 * b, self.b0 * self.spread  # c b² and its derivative along X
+        U = self.u_ref * (self.b0 / b) * E
+        # V = -dpsi/dX / r: (1 - E) / r -> 0 on the axis
+        with np.errstate(invalid="ignore", divide="ignore"):
+            one_minus_e_over_r = np.where(r == 0, 0.0, -np.expm1(-(r / b) ** 2) / np.where(r == 0, 1.0, r))
+        V = -self.u_ref / 2 * dg * one_minus_e_over_r + self.u_ref * g * E * r * self.spread / b ** 3
+        return U, V
+
+    def velocity(self, X, Y, t=0.0):
+        X, Y = np.broadcast_arrays(np.asarray(X, np.float64), np.asarray(Y, np.float64))
+        return self._radial(X, Y - self.yc)
+
+    def out_of_plane_velocity(self, X, Y, z, t=0.0):
+        """W = V(rho) z / rho at the distance z from the plane, rho = sqrt(r² + z²) from the axis."""
+        X, Y = np.broadcast_arrays(np.asarray(X, np.float64), np.asarray(Y, np.float64))
+        rho = np.hypot(Y - self.yc, z)
+        _, V = self._radial(X, rho)
+        return V * z / rho
+
+    def parameters(self):
+        return {"Centre-line U at X = 0 (px/pair)": self.u_ref, "Axis Yc (px)": self.yc,
+                "Width b (px)": f"{self.b0:g} + {self.spread:g} X ({self.b0:g} to {self.width(WIDTH):g})",
+                "Centre-line U": "U0 b0 / b"}
+
+
 # The flows of the benchmark, in the order of the report
-FLOWS = {cls.key: cls for cls in (Uniform, Cylinder, ShearJet, CellularModes, Blasius, Turbulence)}
+FLOWS = {cls.key: cls for cls in (Uniform, Cylinder, ShearJet, CellularModes, Blasius, Turbulence, RoundJet)}

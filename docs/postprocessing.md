@@ -69,6 +69,7 @@ submenu **Add-ons** (greyed out while the add-on is off).
 |---|---|
 | Velocity | `velocity` ★ \|u\|; `u` ★; `v` ★; `mean_magnitude` mean \|u\|; `mean_velocity` mean u; `mean_v` mean v; `u_rms`; `v_rms`; `skewness_u`; `kurtosis_u`; `skewness_v`; `kurtosis_v` |
 | Vorticity | `vorticity` ★ ω; `mean_vorticity`; `mean_vorticity_abs`; `vorticity_rms` |
+| Out of plane (incompressible flow) | `out_of_plane_gradient` ★ ∂w/∂z; `mean_out_of_plane_gradient` ∂w̄/∂z; `out_of_plane_velocity` ★ w at the edge of the light sheet; `mean_out_of_plane_velocity` w̄ there (below) |
 | Turbulence | `turbulence_intensity` Tu (RMS based); `turbulence_intensity_map` ★ Tu (fluctuation based); `reynolds_stress` τ; `reynolds_stress_abs` \|τ\|; `tke` k; `integral_time` T_u; `integral_length_x` L_x^u; `integral_length_y` L_y^u; `integral_length_vx` L_x^v; `integral_length_vy` L_y^v; `ke_time` k/ε; `ke_length` k^1.5/ε (below) |
 | Gradients | `velocity_gradient` ∂ū/∂y (and `_abs`); `axial_gradient` ∂ū/∂x (and `_abs`); `ti_gradient` ∂Tu/∂y (and `_abs`); `reynolds_gradient` ∂τ/∂y (and `_abs`); `vorticity_gradient` ∂ω̄/∂y (and `_abs`) |
 | Jet theory (add-on: `jet_theory=True`) | `core_map` u/u_ref with the core boundary and centreline; `core_profiles` axial velocity profiles; `core_centreline` velocity along the centreline |
@@ -125,6 +126,7 @@ Every figure states in its title the reference quantities it uses.
 | Horiz. offset of the field of view (mm) | `x_offset_mm` | 0 | Position of the origin of x in the global axes: x global = x + offset. |
 | Vert. offset of the field of view (mm) | `y_offset_mm` | 0 | Position of the origin of y in the global axes: y global = y + offset. |
 | Frame rate (Hz) | `frame_rate_hz` | 1 (times in frames) | dt = 1 / frame rate between the two images of a pair. |
+| Light-sheet thickness (mm) | `sheet_thickness_mm` | empty (unknown) | Thickness Δz of the light sheet: the out-of-plane velocity is estimated at its edge, z = Δz/2 (below). Empty: not estimated; ∂w/∂z is drawn anyway. |
 
 ### Scale space
 
@@ -211,6 +213,47 @@ frames: L_FoV / u_ref pairs, each pair spanning frame_step frames.
 The RMS and the dissipation are ratios to the exact values of the flow (the dissipation to the best its grid allows).
 About 10 flow times bring this flow's statistics within a few %; a flow with larger structures, relative to the
 field of view, needs more.
+
+### Out-of-plane gradient and velocity
+
+For an incompressible flow, continuity gives the gradient of the velocity across the measurement plane from the
+in-plane derivatives:
+
+∂w/∂z = −(∂u/∂x + ∂v/∂y)
+
+computed by central differences on the grid like the vorticity (one-sided at the edges of the grid; 1/s, or 1/pair
+in the sensor space; times L_ref / u_ref with the reference quantities). The instantaneous figure is that of each map,
+the mean one that of the mean field.
+
+Integrating it across the plane, with w = 0 in the measurement plane (the constant of integration 0), gives the
+out-of-plane velocity at the distance z from the plane, w(z) = z · ∂w/∂z. VelociHub evaluates it at the edge of the
+light sheet, z = Δz/2 (camera setting *Light-sheet thickness*): the velocity across the plane a particle can have and
+still stay in the sheet, so a check of the out-of-plane losses (the particles leaving the sheet between the two images
+of a pair: w Δt against Δz/2). Physical space only.
+
+What the assumptions mean:
+- **Incompressible:** no density change (liquids, gases well below Mach 0.3).
+- **w = 0 in the plane:** true in a plane of symmetry (a planar jet or a wake in its middle plane) and in a plane
+  through the axis of an axisymmetric flow. There, w(z) is the velocity across the plane that the spreading of the
+  flow gives off the plane: for an axisymmetric jet, ∂w/∂z = v/r (the radial velocity over the distance from the
+  axis) and w = z · v/r, the radial velocity seen across the plane. Elsewhere, w(z) is the change of w over z, not w.
+- **Linear in z:** w(z) = z ∂w/∂z holds while ∂w/∂z hardly changes over z, so for a thin sheet compared to the
+  structures of the flow.
+
+> **Note: ∂w/∂z needs a fine grid.** It is the small difference of two larger terms, ∂u/∂x and ∂v/∂y, so their
+> truncation errors (and the noise of the vectors) weigh much more on it than on each of them. On the axisymmetric jet
+> of the [benchmark](benchmark.md) (exact fields, Gaussian profiles of width b at the nozzle), its RMS error falls as
+> the square of the grid spacing h:
+>
+> | Jet width b at the nozzle (grid spacings) | 1.5 | 2.5 | 3 | 6 | 12 |
+> |---|---|---|---|---|---|
+> | RMS error of ∂w/∂z (% of its RMS) | 30 | 13 | 9.6 | 2.6 | 0.65 |
+>
+> (Jets of 24, 40 and 48 px on a 16 px grid, then the 48 px jet on 8 and 4 px grids.)
+>
+> Use it with the jet (or the structure) spanning many grid spacings, and prefer the mean field: the noise of single
+> maps is differentiated too. On a planar flow, where ∂w/∂z is 0, what remains is that error: about 10 % of the velocity
+> gradients around a cylinder of 2.5 grid spacings, below 0.4 % on the other flows of the benchmark.
 
 ## Outputs
 

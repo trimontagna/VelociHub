@@ -87,7 +87,8 @@ The images are rendered as follows:
 
 ## Cases
 
-All the flows are divergence-free, in px per pair, with a 16 px grid.
+All the flows are in px per pair, with a 16 px grid. The planar ones are divergence-free (∂w/∂z = 0); the round jet
+is axisymmetric (∂w/∂z = v/r in its plane).
 
 | Case | Flow | What it tests |
 |---|---|---|
@@ -97,6 +98,7 @@ All the flows are divergence-free, in px per pair, with a 16 px grid.
 | `modes` | A uniform stream plus Taylor–Green cells at λ = 320, 160, 80, 48 px | Spatial resolution: the amplitude each method keeps at each wavelength (its transfer function). |
 | `blasius` | Thick laminar boundary layer (Blasius; δ99 from 60 to 120 px), wall masked | Wall vorticity, the small wall-normal displacement, δ*, θ and the gradient at the wall. |
 | `turbulence` | Synthetic turbulence: 400 Fourier modes of a stream function (random directions and phases, spectrum E(k) ∝ k⁴ exp(−2(k/k_p)²), peak at 128 px, RMS 0.6 px), frozen and convected at U0 = 4 px/pair | The statistics of the post-processing. All are known from the modes: variances, Reynolds stress, autocorrelations, integral lengths to the first zero crossing (L_x^u = 45 px, L_y^u = 22 px), integral time (L_x^u / U0 = 11.4 frames), and dissipation, both exact and with the differences of the grid (each derivative k becomes sin(kh)/h). |
+| `round_jet` | A round jet seen in a plane through its axis: Gaussian profiles of width b = 48 + 0.1 X px (3 to 6 grid spacings), centre-line velocity 4 b0/b px/pair; a Stokes stream function, so axisymmetric and incompressible. **Post level only.** | The out-of-plane gradient ∂w/∂z = −(∂u/∂x + ∂v/∂y), exactly v/r here, and the out-of-plane velocity estimated at the edge of a 1 mm light sheet (w = Δz/2 · ∂w/∂z) against the true velocity across the plane there, v(ρ) z/ρ with ρ = √(r² + z²). |
 
 **Post-processing level**:
 - **Exact fields:** 200 maps for the steady flows; for the turbulence, 2000 time-resolved maps.
@@ -402,6 +404,12 @@ What the post-processing level shows (all checks pass):
 - **Dissipation:** within 2.5 % of the best the grid can resolve, which is 78 % of the exact value.
 - **Mean gradients:** dU/dY is smoothed: RMS error of 4 % (cylinder), 10 % (Blasius), 17 % (jet) and 31 % (modes) of
   its largest value. See the mean gradient section above for how the grid, the smoothing and the edges split it.
+- **Out-of-plane gradient:** on the planar flows, where ∂w/∂z = 0, the differences of the grid leave 9.7 % of the RMS of
+  the velocity gradients around the cylinder (15 % within half a radius of it, 4 % beyond three radii) and 0.15–0.37 %
+  on the others (0 inside the modes flow). On the round jet, ∂w/∂z = v/r is recovered within 9.6 % of its RMS, and the
+  out-of-plane velocity at the edge of the light sheet within 9.7 % of the true one: the grid (the error falls as h²:
+  2.6 % with 8 px, 0.65 % with 4 px), the linear integration from w = 0 in the plane costing about 0.1 %. ∂w/∂z is the
+  small difference of ∂u/∂x and ∂v/∂y, so it needs a finer grid than either (see `docs/postprocessing.md`).
 
 ## The report
 

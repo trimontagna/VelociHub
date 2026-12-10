@@ -621,19 +621,23 @@ def run_benchmark(cases=None, scenarios=None, work=None, report=None, parallel=P
             progress("preprocessing", 1, 1)
         if "post" in levels:
             progress("post", 0, 1)
-            metrics, kept = run_post([r.case for r in results], work=os.path.join(work, "_post"), report=report,
+            post_results = [r for r in results if r.case.runs("post")]
+            metrics, kept = run_post([r.case for r in post_results], work=os.path.join(work, "_post"), report=report,
                                      keep=True)
-            for r in results:
+            for r in post_results:
                 r.metrics["post"] = metrics[r.case.key]
                 r.post = kept[r.case.key]
             progress("post", 1, 1)
         if "processing" in levels:
             progress("processing", 0, 1)
-            run_processing(results, [SCENARIOS[k] for k in (scenarios or list(SCENARIOS))], work, report, parallel)
+            run_processing([r for r in results if r.case.runs("processing")],
+                           [SCENARIOS[k] for k in (scenarios or list(SCENARIOS))], work, report, parallel)
             progress("processing", 1, 1)
         if {"images", "chain"} & set(levels):
             from .image_level import run_images
-            bg = run_images(results, levels, work, report, parallel, background=cases is None, progress=progress)
+            image_levels = [level for level in ("images", "chain") if level in levels]
+            bg = run_images([r for r in results if any(r.case.runs(level) for level in image_levels)], levels, work,
+                            report, parallel, background=cases is None, progress=progress)
             if bg is not None:
                 bg_levels.update(bg["metrics"])
                 bg_runs = bg["runs"]
